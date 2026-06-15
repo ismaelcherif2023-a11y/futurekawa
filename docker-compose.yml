@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+
+  # ═══ BRÉSIL ═══
+  postgres-bresil:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: futurekawa_bresil
+      POSTGRES_USER: futurekawa
+      POSTGRES_PASSWORD: futurekawa2026
+    volumes:
+      - pgdata_bresil:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U futurekawa"]
+      interval: 10s
+      retries: 5
+
+  mosquitto-bresil:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./backend-bresil/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    ports:
+      - "1883:1883"
+
+  api-bresil:
+    build: ./backend-bresil
+    environment:
+      PORT: 3001
+      PAYS: bresil
+      DB_HOST: postgres-bresil
+      DB_NAME: futurekawa_bresil
+      DB_USER: futurekawa
+      DB_PASSWORD: futurekawa2026
+      MQTT_HOST: mosquitto-bresil
+      TEMP_IDEALE: 29
+      HUMIDITE_IDEALE: 55
+      TEMP_TOLERANCE: 3
+      HUMIDITE_TOLERANCE: 2
+      LOT_MAX_JOURS: 365
+      RESPONSABLE_EMAIL: responsable.bresil@futurekawa.com
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres-bresil:
+        condition: service_healthy
+
+  # ═══ SIÈGE ═══
+  api-siege:
+    build: ./backend-siege
+    environment:
+      PORT: 3000
+      API_BRESIL: http://api-bresil:3001
+      API_EQUATEUR: http://api-bresil:3001
+      API_COLOMBIE: http://api-bresil:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-bresil
+
+volumes:
+  pgdata_bresil:
